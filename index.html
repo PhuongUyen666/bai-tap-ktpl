@@ -1,0 +1,163 @@
+<meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trắc nghiệm Bình đẳng giới - Mã nguồn sạch</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .glass-morphism {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .option-btn { transition: all 0.3s ease; }
+        .option-btn:hover:not(:disabled) { transform: scale(1.02); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        .correct { background-color: #d1fae5 !important; border-color: #10b981 !important; color: #065f46 !important; }
+        .incorrect { background-color: #fee2e2 !important; border-color: #ef4444 !important; color: #991b1b !important; }
+        .fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .timer-low { color: #ef4444 !important; animation: pulse 1s infinite; }
+        @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- Âm thanh thông báo -->
+    <audio id="audio-correct" src="https://assets.mixkit.co/active_storage/sfx/2000/2000-preview.mp3"></audio>
+    <audio id="audio-wrong" src="https://assets.mixkit.co/active_storage/sfx/2013/2013-preview.mp3"></audio>
+    <audio id="audio-finish" src="https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3"></audio>
+
+    <div id="game-container" class="max-w-xl w-full glass-morphism rounded-3xl shadow-2xl overflow-hidden fade-in">
+        
+        <!-- Màn hình Đăng nhập -->
+        <div id="start-screen" class="p-10 text-center space-y-8">
+            <div class="space-y-2">
+                <div class="text-6xl mb-4">📝</div>
+                <h1 class="text-3xl font-black text-slate-800">Thông tin học sinh</h1>
+                <p class="text-slate-500">Nhập thông tin để bắt đầu làm bài</p>
+            </div>
+            <div class="space-y-4 text-left">
+                <input type="text" id="user-name" placeholder="Họ và tên" class="w-full p-4 rounded-2xl border-2 border-slate-100 focus:border-indigo-500 outline-none">
+                <input type="text" id="user-class" placeholder="Lớp" class="w-full p-4 rounded-2xl border-2 border-slate-100 focus:border-indigo-500 outline-none">
+            </div>
+            <button onclick="startGame()" class="w-full bg-indigo-600 text-white py-4 rounded-2xl font-bold shadow-lg">Bắt đầu</button>
+        </div>
+
+        <!-- Màn hình Trắc nghiệm -->
+        <div id="quiz-container" class="hidden">
+            <div class="h-2 bg-slate-200 w-full"><div id="progress" class="h-full bg-indigo-500 transition-all duration-500" style="width: 0%"></div></div>
+            <div class="p-8">
+                <div class="flex justify-between items-center mb-6">
+                    <div class="flex flex-col">
+                        <span id="question-counter" class="text-xs font-bold text-indigo-500 uppercase">Câu 1/10</span>
+                        <span id="timer-display" class="text-xl font-black text-slate-700">30s</span>
+                    </div>
+                    <div class="text-right">
+                        <span id="score-display" class="text-2xl font-black text-indigo-600">00</span>
+                        <p id="display-user-info" class="text-[10px] text-slate-400 font-bold uppercase"></p>
+                    </div>
+                </div>
+                <div id="quiz-screen" class="space-y-6">
+                    <h2 id="question-text" class="text-xl font-bold text-slate-800"></h2>
+                    <div id="options-container" class="grid gap-3"></div>
+                    <div id="feedback" class="hidden space-y-4 pt-4 border-t border-slate-100">
+                        <p id="rationale-text" class="text-sm text-slate-600 italic"></p>
+                        <button id="next-btn" class="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold">Câu tiếp theo</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Màn hình Kết quả -->
+        <div id="result-screen" class="hidden p-10 text-center space-y-6">
+            <h2 class="text-3xl font-black text-slate-800">Hoàn thành!</h2>
+            <div id="final-user-info" class="text-lg font-bold text-indigo-600"></div>
+            <div class="bg-indigo-50 rounded-2xl p-6 text-5xl font-black text-indigo-600">
+                <span id="final-score">0</span>/100
+            </div>
+            <button onclick="location.reload()" class="w-full bg-slate-800 text-white py-4 rounded-2xl font-bold">Làm lại</button>
+        </div>
+    </div>
+
+    <script>
+        const quizData = [
+            { question: "Theo quy định của Hiến pháp 2013, mọi công dân đều có:", options: ["Quyền và nghĩa vụ học tập", "Quyền đi du học tự do", "Quyền miễn học phí", "Quyền chọn giáo viên"], answer: 0, rationale: "Điều 39 Hiến pháp 2013 khẳng định học tập là quyền cơ bản." },
+            { question: "Luật Bình đẳng giới năm 2006 quy định nam và nữ bình đẳng về:", options: ["Chỉ số thông minh", "Độ tuổi đi học", "Chiều cao", "Nơi cư trú"], answer: 1, rationale: "Nam và nữ bình đẳng về mốc thời gian tiếp cận giáo dục." },
+            { question: "Quyền bình đẳng về lựa chọn ngành nghề thể hiện qua:", options: ["Nữ chỉ học sư phạm", "Nam không học thời trang", "Tự do chọn theo sở thích", "Chỉ định nghề nghiệp"], answer: 2, rationale: "Pháp luật bảo hộ sự lựa chọn dựa trên đam mê." },
+            { question: "Hỗ trợ nữ cán bộ mang con nhỏ đi học thể hiện:", options: ["Bất công", "Lãng phí", "Nhân văn và công bằng", "Hạn chế nam giới"], answer: 2, rationale: "Giúp phụ nữ cân bằng thiên chức và sự nghiệp." },
+            { question: "Mục đích học bổng STEM ưu tiên cho nữ là:", options: ["Loại bỏ nam", "Xóa khoảng cách giới", "Nữ học kém hơn", "Tiết kiệm tiền"], answer: 1, rationale: "Khuyến khích nữ giới tham gia kỹ thuật." },
+            { question: "Tỷ lệ nữ nhất định trong đào tạo lãnh đạo là:", options: ["Ép buộc", "Đòn bẩy phá định kiến", "Ưu ái quá mức", "Tạm thời"], answer: 1, rationale: "Đảm bảo tiếng nói phụ nữ trong quản lý." },
+            { question: "Hành động vi phạm bình đẳng giới là:", options: ["Vận động đi học", "Từ chối nam vào lớp 'nữ'", "Dạy nghề cho nữ", "Thi Olympic cho nữ"], answer: 1, rationale: "Từ chối dựa trên giới tính là vi phạm." },
+            { question: "Dạy nghề theo giới tính tại địa phương phù hợp khi:", options: ["Bắt buộc", "Theo nhu cầu, không cấm", "Phân biệt học phí", "Chỉ dạy thủ công"], answer: 1, rationale: "Cần tôn trọng quyền lựa chọn cá nhân." },
+            { question: "Ý nghĩa cao nhất của bình đẳng giới giáo dục là:", options: ["Mọi người giống nhau", "Cơ hội ngang nhau", "Tỷ lệ 50/50", "Ưu tiên nữ tuyệt đối"], answer: 1, rationale: "Mọi cá nhân đều phát huy tối đa tiềm năng." },
+            { question: "Thông điệp 'Đừng để định kiến làm mờ ước mơ' là:", options: ["Mơ ước là ảo", "Xã hội luôn đúng", "Tự tin vượt rào cản", "Theo số đông"], answer: 2, rationale: "Tự tin là chìa khóa vượt qua khuôn mẫu giới." }
+        ];
+
+        let currentQ = 0, score = 0, timeLeft = 30, timer, studentName, studentClass, canAnswer = true;
+        const els = {
+            sScreen: document.getElementById('start-screen'), qCont: document.getElementById('quiz-container'),
+            qText: document.getElementById('question-text'), oCont: document.getElementById('options-container'),
+            timer: document.getElementById('timer-display'), score: document.getElementById('score-display'),
+            prog: document.getElementById('progress'), feed: document.getElementById('feedback'),
+            rat: document.getElementById('rationale-text'), res: document.getElementById('result-screen'),
+            fScore: document.getElementById('final-score'), uInfo: document.getElementById('display-user-info'),
+            fUInfo: document.getElementById('final-user-info'),
+            sCorrect: document.getElementById('audio-correct'), sWrong: document.getElementById('audio-wrong'), sFinish: document.getElementById('audio-finish')
+        };
+
+        function play(t) { try { const a = (t==='c'?els.sCorrect:t==='w'?els.sWrong:els.sFinish); a.currentTime=0; a.play(); } catch(e){} }
+
+        function startGame() {
+            studentName = document.getElementById('user-name').value;
+            studentClass = document.getElementById('user-class').value;
+            if(!studentName || !studentClass) return alert("Nhập đủ thông tin!");
+            els.sScreen.classList.add('hidden');
+            els.qCont.classList.remove('hidden');
+            els.uInfo.innerText = `${studentName} - ${studentClass}`;
+            loadQ();
+        }
+
+        function loadQ() {
+            canAnswer = true; els.feed.classList.add('hidden');
+            const d = quizData[currentQ];
+            els.qText.innerText = d.question;
+            document.getElementById('question-counter').innerText = `Câu ${currentQ+1}/10`;
+            els.prog.style.width = `${(currentQ/10)*100}%`;
+            els.oCont.innerHTML = '';
+            d.options.forEach((o, i) => {
+                const b = document.createElement('button');
+                b.className = 'option-btn w-full text-left p-4 rounded-xl border-2 border-slate-100 font-semibold';
+                b.innerHTML = `<b>${String.fromCharCode(65+i)}.</b> ${o}`;
+                b.onclick = () => check(i, b);
+                els.oCont.appendChild(b);
+            });
+            timeLeft = 30; els.timer.innerText = "30s"; els.timer.classList.remove('timer-low');
+            clearInterval(timer);
+            timer = setInterval(() => {
+                timeLeft--; els.timer.innerText = timeLeft+"s";
+                if(timeLeft<=5) els.timer.classList.add('timer-low');
+                if(timeLeft<=0) { clearInterval(timer); check(-1); }
+            }, 1000);
+        }
+
+        function check(idx, btn) {
+            if(!canAnswer) return; canAnswer = false; clearInterval(timer);
+            const correct = quizData[currentQ].answer;
+            const btns = els.oCont.querySelectorAll('button');
+            if(idx === correct) { play('c'); btn.classList.add('correct'); score+=10; }
+            else { play('w'); if(btn) btn.classList.add('incorrect'); btns[correct].classList.add('correct'); }
+            els.score.innerText = score.toString().padStart(2, '0');
+            els.rat.innerText = quizData[currentQ].rationale;
+            els.feed.classList.remove('hidden');
+            btns.forEach(b => b.disabled = true);
+        }
+
+        document.getElementById('next-btn').onclick = () => {
+            currentQ++; if(currentQ < 10) loadQ(); else { play('f'); els.qCont.classList.add('hidden'); els.res.classList.remove('hidden'); els.fScore.innerText = score; els.fUInfo.innerText = `${studentName} - Lớp ${studentClass}`; }
+        };
+    </script>
+</body>
+</html>
